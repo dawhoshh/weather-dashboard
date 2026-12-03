@@ -14,12 +14,15 @@
 <header>
     <h1>Погодний дашборд</h1>
     <nav>
-        <a href="#current">Поточна погода</a>
+        <a href="/" data-link>Головна (SPA)</a>
+        <a href="/cities" data-link>Міста (SPA)</a>
         <a href="#forecast">Прогноз</a>
     </nav>
 </header>
 
 <main>
+    <!-- Крок 2 (Практична №13): Контейнер для рендеру SPA-сторінок -->
+    <section id="app" style="margin: 20px 0; padding: 20px; background: #ffffff; border: 2px solid #0369a1; border-radius: 12px;"></section>
     <div class="top-section">
         <section id="current">
             <h2>Поточна погода</h2>

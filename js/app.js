@@ -1,84 +1,3 @@
-// Крок 7: Ручний рендер через DOM API (практикум 7) закоментовано,
-// оскільки відображення списку карток перенесено на компонент WeatherCard у Vue 3.
-// const forecastData = [
-//     {day: 'Пн', tempC: 20, description: 'ясно', icon: 'sun.svg'},
-//     {day: 'Вт', tempC: 18, description: 'хмарно', icon: 'cloud.svg'},
-//     {day: 'Ср', tempC: 16, description: 'дощ', icon: 'rain.svg'},
-//     {day: 'Чт', tempC: 17, description: 'хмарно', icon: 'cloud.svg'},
-//     {day: 'Пт', tempC: -2, description: 'мороз', icon: 'cloud.svg'},
-//     {day: 'Сб', tempC: 30, description: 'сонячно', icon: 'sun.svg'},
-//     {day: 'Нд', tempC: -5, description: 'сніг', icon: 'snow.svg'}
-// ];
-//
-// const listContainer = document.querySelector('#forecast-cards');
-// const avgTempElement = document.querySelector('#avg-temp');
-//
-// function renderForecast(forecastArray) {
-//     const oldCards = listContainer.querySelectorAll('.card');
-//     for (const oldCard of oldCards) {
-//         oldCard.remove();
-//     }
-//
-//     let sumTemp = 0;
-//
-//     for (const item of forecastArray) {
-//         const card = document.createElement('article');
-//         const title = document.createElement('h3');
-//         const details = document.createElement('p');
-//
-//         const img = document.createElement('img');
-//         img.setAttribute('src', `assets/img/${item.icon}`);
-//         img.setAttribute('alt', `Іконка: ${item.description}`);
-//
-//         img.style.width = '64px';
-//         img.style.display = 'block';
-//         img.style.margin = '10px auto 0';
-//
-//         card.classList.add('card');
-//         title.textContent = item.day;
-//
-//         // --- ПОВЕРТАЄМО КОЛЬОРИ ---
-//         // 1. Створюємо окремий елемент span для температури
-//         const tempSpan = document.createElement('span');
-//         const sign = item.tempC > 0 ? '+' : '';
-//         tempSpan.textContent = `${sign}${item.tempC}°C`;
-//         tempSpan.style.fontWeight = 'bold'; // Жирний шрифт
-//         tempSpan.style.fontSize = '32px'; // Розмір шрифту
-//
-//         tempSpan.style.display = 'block'; // Переносить опис на наступний рядок
-//
-//         // 2. Додаємо кольори, які ти підбирала у звіті (Крок 7)
-//         if (item.tempC >= 25) {
-//             tempSpan.style.color = '#B91C1C'; // Спекотна погода (червоний)
-//         } else if (item.tempC >= 18) {
-//             tempSpan.style.color = '#A16207'; // Тепла погода (золотисто-жовтий)
-//         } else {
-//             tempSpan.style.color = '#0369A1'; // Прохолодна/морозна погода (синій)
-//         }
-//
-//         // 3. Збираємо параграф до купи: спан з температурою + пробіл + опис (без коми)
-//         details.append(tempSpan, ` ${item.description}`);
-//         // --------------------------
-//
-//         if (item.tempC < 0) {
-//             card.classList.add('cold');
-//         }
-//
-//         card.append(title, details, img);
-//         listContainer.append(card);
-//
-//         sumTemp += item.tempC;
-//     }
-//
-//     const avgTemp = Math.round(sumTemp / forecastArray.length);
-//     avgTempElement.textContent = `Середня температура за тиждень: ${avgTemp}°C`;
-// }
-
-// renderForecast(forecastData);
-
-// Крок 1: Обрано фреймворк Vue 3, оскільки він підключається через CDN
-// одним тегом <script> без потреби у Babel та збірці проєкту.
-
 const WeatherCard = {
     props: ['day', 'tempC', 'description', 'icon'],
     data() {
@@ -735,3 +654,219 @@ async function initWeatherCanvas() {
 }
 
 initWeatherCanvas();
+
+// КОД ДЛЯ 13-Ї ПРАКТИЧНОЇ РОБОТИ (SPA та клієнтська маршрутизація)
+// Крок 1: Обрано hash-based роутинг (location.hash + hashchange),
+// оскільки він працює без налаштування сервера і не ламається при F5.
+
+const appContainer = document.querySelector('#app');
+const LS_LAST_CITY_KEY = 'lastSelectedCityId';
+
+// Крок 5: View-функція для головної сторінки «/»
+// Показує поточний прогноз для останнього обраного міста (fetch, практикум 9)
+async function renderHomeView() {
+    appContainer.innerHTML = '<h2>Головна (SPA): Поточний прогноз</h2><p>Завантаження даних...</p>';
+
+    try {
+        const cities = await getAllCities();
+        if (cities.length === 0) {
+            appContainer.innerHTML = `
+                <h2>Головна (SPA)</h2>
+                <p>Немає збережених міст. Перейдіть на сторінку <a href="/cities" data-link>Збережені міста</a> або додайте місто нижче.</p>
+            `;
+            return;
+        }
+
+        // Шукаємо останнє обране місто або беремо перше зі списку
+        const lastId = Number(localStorage.getItem(LS_LAST_CITY_KEY));
+        const targetCity = cities.find((c) => c.id === lastId) || cities[0];
+
+        // Підтягуємо свіжий прогноз через fetch (практикум 9/11)
+        const updated = await fetchCityWeather(targetCity);
+        const desc = updated.weatherCode !== null ? (weatherCodesMap[updated.weatherCode] || 'хмарно') : 'немає даних';
+        const tempText = updated.temperature !== null
+            ? `${updated.temperature > 0 ? '+' : ''}${updated.temperature}°C`
+            : '—';
+        const timeText = updated.time
+            ? new Date(updated.time).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
+            : 'невідомо';
+
+        appContainer.innerHTML = `
+            <h2>Останнє обране місто: ${updated.name}</h2>
+            <p style="font-size: 32px; font-weight: bold; color: #0369a1; margin: 10px 0;">${tempText}, ${desc}</p>
+            <p>Координати: ${updated.lat}, ${updated.lon} | Оновлено: ${timeText}</p>
+            <div style="margin-top: 14px; display: flex; gap: 12px;">
+                <a href="/cities" data-link style="font-weight: bold;">Усі збережені міста →</a>
+                <a href="/cities/${updated.id}" data-link style="font-weight: bold;">Детальніше про ${updated.name} →</a>
+            </div>
+        `;
+    } catch (error) {
+        console.error('Помилка рендеру головної сторінки:', error);
+        appContainer.innerHTML = '<h2>Головна (SPA)</h2><p style="color: #b91c1c;">Не вдалося завантажити прогноз.</p>';
+    }
+}
+
+// Крок 5: View-функція для списку міст «/cities» (дані з IndexedDB, практикум 11)
+async function renderCitiesView() {
+    appContainer.innerHTML = '<h2>Збережені міста (SPA)</h2><p>Читання з IndexedDB...</p>';
+
+    try {
+        const cities = await getAllCities();
+        if (cities.length === 0) {
+            appContainer.innerHTML = '<h2>Збережені міста (SPA)</h2><p>Сховище "cities" порожнє.</p>';
+            return;
+        }
+
+        const cardsHtml = cities.map((city) => {
+            const desc = city.weatherCode !== null ? (weatherCodesMap[city.weatherCode] || 'хмарно') : 'очікування...';
+            const tempText = city.temperature !== null
+                ? `${city.temperature > 0 ? '+' : ''}${city.temperature}°C`
+                : '—';
+            return `
+                <article class="card">
+                    <h3>${city.name}</h3>
+                    <p class="temp temp-cold">${tempText}</p>
+                    <p>${desc}</p>
+                    <a href="/cities/${city.id}" data-link style="display: inline-block; margin-top: 10px; font-weight: bold;">
+                        Детальний прогноз →
+                    </a>
+                </article>
+            `;
+        }).join('');
+
+        appContainer.innerHTML = `
+            <h2>Збережені міста зі сховища IndexedDB ("cities")</h2>
+            <div class="cards">${cardsHtml}</div>
+            <p style="margin-top: 16px;"><a href="/" data-link>← На головну</a></p>
+        `;
+    } catch (error) {
+        console.error('Помилка читання міст:', error);
+        appContainer.innerHTML = '<h2>Збережені міста</h2><p style="color: #b91c1c;">Помилка доступу до IndexedDB.</p>';
+    }
+}
+
+// Крок 8: View-функція для сторінки деталей «/cities/:id»
+async function renderCityDetailView(params) {
+    appContainer.innerHTML = '<h2>Завантаження прогнозу міста...</h2>';
+
+    try {
+        const cities = await getAllCities();
+        const cityId = Number(params.id);
+        const city = cities.find((c) => c.id === cityId);
+
+        if (!city) {
+            renderNotFoundView();
+            return;
+        }
+
+        // Запам'ятовуємо як останнє обране місто для маршруту «/»
+        localStorage.setItem(LS_LAST_CITY_KEY, String(city.id));
+
+        // Отримуємо свіжий прогноз за координатами міста
+        const updated = await fetchCityWeather(city);
+        const desc = updated.weatherCode !== null ? (weatherCodesMap[updated.weatherCode] || 'хмарно') : 'немає даних';
+        const tempText = updated.temperature !== null
+            ? `${updated.temperature > 0 ? '+' : ''}${updated.temperature}°C`
+            : '—';
+        const timeText = updated.time
+            ? new Date(updated.time).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
+            : 'невідомо';
+
+        // Оновлюємо також Canvas-анімацію з 12-ї практичної під це місто
+        if (updated.weatherCode !== null && typeof updateWeatherAnimation === 'function') {
+            updateWeatherAnimation(updated.weatherCode);
+        }
+
+        appContainer.innerHTML = `
+            <h2>Детальний прогноз: ${updated.name}</h2>
+            <p><strong>ID у IndexedDB:</strong> ${updated.id}</p>
+            <p><strong>Координати:</strong> lat ${updated.lat}, lon ${updated.lon}</p>
+            <p style="font-size: 36px; font-weight: bold; color: #0369a1; margin: 12px 0;">${tempText} (${desc})</p>
+            <p><strong>Останнє оновлення:</strong> ${timeText}</p>
+            <div style="margin-top: 16px; display: flex; gap: 14px;">
+                <a href="/cities" data-link style="font-weight: bold;">← До списку міст</a>
+                <a href="/" data-link style="font-weight: bold;">На головну</a>
+            </div>
+        `;
+    } catch (error) {
+        console.error('Помилка сторінки деталей:', error);
+        appContainer.innerHTML = '<h2>Помилка</h2><p style="color: #b91c1c;">Не вдалося завантажити деталі міста.</p>';
+    }
+}
+
+// Крок 9: Сторінка 404 для неіснуючого маршруту
+function renderNotFoundView() {
+    appContainer.innerHTML = `
+        <h2 style="color: #b91c1c;">404 — Сторінку не знайдено</h2>
+        <p>Запитаний маршрут не існує в застосунку.</p>
+        <p><a href="/" data-link style="font-weight: bold;">← Повернутися на головну</a></p>
+    `;
+}
+
+// Крок 3 і 11: Таблиця маршрутів SPA (Варіант 1: /, /cities, /cities/:id)
+const routes = [
+    { path: '/', view: renderHomeView },
+    { path: '/cities', view: renderCitiesView },
+    { path: '/cities/:id', view: renderCityDetailView }
+];
+
+// Крок 4: Зіставлення поточного шляху з патернами маршрутів і витяг параметрів (:id)
+function matchRoute(path) {
+    const pathParts = path.split('/').filter(Boolean);
+
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = pathParts[i];
+                return true;
+            }
+            return part === pathParts[i];
+        });
+
+        if (isMatch) {
+            return { view: route.view, params };
+        }
+    }
+    return null;
+}
+
+// Головна функція рендеру поточного маршруту
+function router() {
+    const rawHash = location.hash.slice(1); // прибираємо '#'
+    // Ігноруємо звичайні якірні переходи на секції (наприклад, #forecast)
+    if (rawHash && !rawHash.startsWith('/')) {
+        return;
+    }
+
+    const path = rawHash || '/';
+    const matched = matchRoute(path);
+
+    if (matched) {
+        matched.view(matched.params);
+    } else {
+        renderNotFoundView();
+    }
+}
+
+// Крок 6: Програмна навігація без перезавантаження сторінки
+function navigate(path) {
+    location.hash = '#' + path;
+}
+
+// Перехоплення кліків по всіх внутрішніх посиланнях із data-link
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-link]');
+    if (!link) return;
+    event.preventDefault();
+    navigate(link.getAttribute('href'));
+});
+
+// Крок 7: Обробка зміни хеша (включаючи кнопки «Назад» / «Вперед» браузера)
+window.addEventListener('hashchange', router);
+
+// Перший запуск роутера
+router();
